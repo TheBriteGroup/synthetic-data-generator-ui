@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Secrets
+.env
+*.pem
+secrets.toml
+
+# Data: never commit real data. Fictional samples go in sample_data/
+*.csv
+*.xlsx
+*.xls
+*.parquet
+!sample_data/*.csv
+
+# Generated output
+synthetic_dashboard.html
+synthetic_data_*.csv
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
