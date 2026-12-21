@@ -112,7 +112,7 @@ class AutoDetectingSyntheticGenerator:
         """
         # Remove null values for analysis
         clean_series = series.dropna()
-
+        
         # Handle empty columns
         if len(clean_series) == 0:
             return {"type": "empty", "method": "skip"}
@@ -162,10 +162,10 @@ class AutoDetectingSyntheticGenerator:
                     phone_matches = sum(
                         1
                         for x in sample
-                        if re.match(
-                            r"^[\+\(]?[\d\s\-\(\)\.]{7,20}$", x.strip()
-                        )
+                        if re.fullmatch(r"\+?[\d\s().-]+", x.strip())
+                        and 7 <= sum(c.isdigit() for c in x) <= 15
                     )
+
                     if phone_matches / len(sample) > 0.7:
                         return {
                             "type": "phone",
@@ -262,7 +262,7 @@ class AutoDetectingSyntheticGenerator:
             }
 
         # Unknown type - skip generation
-        return {"type": str(dtype), "method": "skip"}
+        return {"type": "unknown", "method": "skip"}
 
     def _detect_datetime_pattern(self, datetime_series):
         """
@@ -1425,7 +1425,7 @@ def generate_synthetic(
 if __name__ == "__main__":
     # Generate synthetic data with dashboard and statistics
     synthetic_data = generate_synthetic(
-        "healthcare_dataset.csv",
+        "MTA_Payroll_Sample_10K(in) (1).csv",
         num_rows=1000,
         dashboard=True,
         show_stats=True,
