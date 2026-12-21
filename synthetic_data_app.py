@@ -337,8 +337,8 @@ with tab1:
     st.markdown('<div class="sub-header">Step 1: Upload Your Dataset</div>', unsafe_allow_html=True)
     
     uploaded_file = st.file_uploader(
-        "Choose a CSV or JSON file",
-        type=['csv', 'json'],
+        "Choose a CSV, JSON, or TSV file",
+        type=['csv', 'json', 'tsv'],
         help="Upload a CSV or flat JSON file. The tool will automatically detect column types."
     )
     
@@ -349,6 +349,9 @@ with tab1:
 
             if file_ext == 'csv':
                 df = pd.read_csv(uploaded_file)
+            
+            elif file_ext == 'tsv':
+                df = pd.read_table(uploaded_file)
 
             elif file_ext == 'json':
                 import json
@@ -410,9 +413,9 @@ with tab1:
         with col1:
             num_rows = st.number_input(
                 "Number of rows to generate",
-                min_value=100,
+                min_value=1,
                 max_value=1000000,
-                value=min(1000, len(st.session_state.original_df)),
+                value=len(st.session_state.original_df),
                 step=100,
                 help="How many synthetic rows to generate"
             )
