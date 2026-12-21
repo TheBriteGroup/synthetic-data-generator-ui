@@ -158,6 +158,285 @@ class AutoDetectingSyntheticGenerator:
                             "method": "email_generation",
                             "domains": domains,
                         }
+                    
+                    #ADDRESS DETECTION
+                    # Valid US state and DC abbreviations
+                    states = (
+                        r"AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|"
+                        r"KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|"
+                        r"NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|"
+                        r"WA|WV|WI|WY|DC"
+                    )
+                    
+                    street_types = (
+                        r"St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|"
+                        r"Dr|Drive|Ln|Lane|Ct|Court|Way|Pl|Place|"
+                        r"Hwy|Highway|Pkwy|Parkway|Cir|Circle|Ter|Terrace"
+                    )
+                    
+                    # Street number, including fractional and hyphenated numbers
+                    street_number = r"\d{1,6}(?:-\d{1,6})?(?:\s+\d+/\d+)?"
+                    
+                    # Standard street address
+                    street_address = (
+                        rf"{street_number}\s+"
+                        rf"(?:[A-Za-z0-9]+\s+){{1,6}}"
+                        rf"(?:{street_types})\.?"
+                        r"(?:\s+(?:N|S|E|W|NE|NW|SE|SW))?"
+                    )
+                    
+                    # Highway address
+                    highway_address = (
+                        rf"{street_number}\s+"
+                        r"(?:(?:US|U\.S\.|State|County)\s+)?"
+                        r"(?:Highway|Hwy|Route|Rte|Road|Rd)\s+"
+                        r"\d+[A-Za-z]?"
+                    )
+                    
+                    # PO Box
+                    po_box = r"P\.?\s*O\.?\s*Box\s+\d+"
+                    
+                    # Rural route
+                    rural_route = (
+                        r"(?:RR|Rural\s+Route|Rte|Route)\s*\d+"
+                        r"(?:\s*,?\s*(?:Box|Bx)\s*\d+)?"
+                    )
+                    
+                    # Apartment, suite, or unit
+                    unit = (
+                        r"(?:[,\s]+(?:Apt|Apartment|Suite|Ste|Unit|"
+                        r"Floor|Fl|Room|Rm|#)\.?\s*[\w-]+)?"
+                    )
+                    
+                    # City, state, and ZIP
+                    city = r"[A-Za-z]+(?:[ .'-]+[A-Za-z]+){0,5}"
+                    state = rf"(?:{states})"
+                    zip_code = r"\d{5}(?:-\d{4})?"
+                    
+                    location = (
+                        rf"(?:,?\s+{city},?\s+{state}"
+                        rf"(?:,?\s+{zip_code})?"
+                        rf"|,?\s+{city},?\s+{zip_code}"
+                        rf"|,?\s+{zip_code})?"
+                    )
+                    
+                    # Combined address regex
+                    address_pattern = re.compile(
+                        rf"(?:"
+                        rf"(?:{street_address}|{highway_address}){unit}"
+                        rf"|{po_box}"
+                        rf"|{rural_route}"
+                        rf"){location}",
+                        re.IGNORECASE
+                    )
+
+                    address_matches = sum(
+                        1
+                        for x in sample
+                        if address_pattern.fullmatch(x.strip())
+                    )
+                    
+                    if address_matches / len(sample) > 0.7:
+                        return {
+                            "type": "address",
+                            "method": "address_generation",
+                            "sample_formats": sample.tolist()[:10],
+                        }
+                    
+                    # GEOLOCATION DETECTION
+                    # ============================================================
+                    # DECIMAL DEGREES (DD)
+                    # ============================================================
+                    
+                    # Latitude: -90 to 90
+                    latitude = r"[+-]?(?:[0-8]?\d(?:\.\d+)?|90(?:\.0+)?)"
+                    
+                    # Longitude: -180 to 180
+                    longitude = (
+                        r"[+-]?(?:(?:\d{1,2}|1[0-7]\d)(?:\.\d+)?|180(?:\.0+)?)"
+                    )
+                    
+                    dd_pattern = rf"{latitude}\s*,\s*{longitude}"
+                    
+                    
+                    # ============================================================
+                    # DEGREES DECIMAL MINUTES (DDM)
+                    # ============================================================
+                    
+                    # Minutes: 0 to less than 60
+                    decimal_minutes = r"(?:[0-5]?\d(?:\.\d+)?)"
+                    
+                    # Degree ranges excluding maximum boundaries
+                    lat_degrees = r"[0-8]?\d"
+                    lon_degrees = r"(?:\d{1,2}|1[0-7]\d)"
+                    
+                    # DDM latitude
+                    ddm_latitude = (
+                        rf"(?:{lat_degrees}°\s*{decimal_minutes}'"
+                        rf"|90°\s*0+(?:\.0+)?')\s*[NS]"
+                    )
+                    
+                    # DDM longitude
+                    ddm_longitude = (
+                        rf"(?:{lon_degrees}°\s*{decimal_minutes}'"
+                        rf"|180°\s*0+(?:\.0+)?')\s*[EW]"
+                    )
+                    
+                    ddm_pattern = rf"{ddm_latitude}\s*,\s*{ddm_longitude}"
+                    
+                    
+                    # ============================================================
+                    # DEGREES MINUTES SECONDS (DMS)
+                    # ============================================================
+                    
+                    # Minutes and seconds: 0 to less than 60
+                    minutes = r"(?:[0-5]?\d)"
+                    seconds = r"(?:[0-5]?\d(?:\.\d+)?)"
+                    
+                    # DMS latitude
+                    dms_latitude = (
+                        rf"""(?:{lat_degrees}°\s*{minutes}'\s*{seconds}"
+                        |90°\s*0+'\s*0+(?:\.0+)?")\s*[NS]"""
+                    )
+                    
+                    # DMS longitude
+                    dms_longitude = (
+                        rf"""(?:{lon_degrees}°\s*{minutes}'\s*{seconds}"
+                        |180°\s*0+'\s*0+(?:\.0+)?")\s*[EW]"""
+                    )
+                    
+                    dms_pattern = rf"{dms_latitude}\s*,\s*{dms_longitude}"
+                    
+                    
+                    # ============================================================
+                    # UNIVERSAL TRANSVERSE MERCATOR (UTM)
+                    # ============================================================
+                    
+                    # Zone: 1 to 60
+                    utm_zone = r"(?:[1-9]|[1-5]\d|60)"
+                    
+                    # Hemisphere: N or S
+                    utm_hemisphere = r"[NS]"
+                    
+                    # Easting: approximately 100,000 to 899,999 meters
+                    utm_easting = r"[1-8]\d{5}(?:\.\d+)?"
+                    
+                    # Northing: 0 to 10,000,000 meters
+                    utm_northing = r"(?:\d{1,7}|10000000(?:\.0+)?)"
+                    
+                    utm_pattern = (
+                        rf"{utm_zone}{utm_hemisphere}"
+                        rf"\s+{utm_easting}"
+                        rf"\s+{utm_northing}"
+                    )
+                    
+                    
+                    # ============================================================
+                    # MILITARY GRID REFERENCE SYSTEM (MGRS)
+                    # ============================================================
+                    
+                    # Grid zone: 1 to 60
+                    mgrs_zone = r"(?:[1-9]|[1-5]\d|60)"
+                    
+                    # Latitude band: C-X, excluding I and O
+                    mgrs_band = r"[C-HJ-NP-X]"
+                    
+                    # 100 km grid square: two letters, excluding I and O
+                    mgrs_grid = r"[A-HJ-NP-Z]{2}"
+                    
+                    # Precision: 0, 2, 4, 6, 8, or 10 digits
+                    mgrs_precision = (
+                        r"(?:"
+                        r"\d{2}|\d{4}|\d{6}|\d{8}|\d{10}"
+                        r"|\d\s+\d"
+                        r"|\d{2}\s+\d{2}"
+                        r"|\d{3}\s+\d{3}"
+                        r"|\d{4}\s+\d{4}"
+                        r"|\d{5}\s+\d{5}"
+                        r")?"
+                    )
+                    
+                    mgrs_pattern = (
+                        rf"{mgrs_zone}{mgrs_band}"
+                        rf"\s*{mgrs_grid}"
+                        rf"\s*{mgrs_precision}"
+                    )
+                    
+                    
+                    # ============================================================
+                    # PLUS CODES (OPEN LOCATION CODES)
+                    # ============================================================
+                    
+                    # Valid Plus Code alphabet
+                    plus_alphabet = r"[23456789CFGHJMPQRVWX]"
+                    
+                    # Full Plus Codes
+                    full_plus_code = (
+                        rf"{plus_alphabet}{{8}}\+"
+                        rf"{plus_alphabet}{{2,7}}"
+                    )
+                    
+                    # Short Plus Codes
+                    short_plus_code = (
+                        rf"(?:{plus_alphabet}{{2}}|"
+                        rf"{plus_alphabet}{{4}}|"
+                        rf"{plus_alphabet}{{6}})\+"
+                        rf"{plus_alphabet}{{2,7}}"
+                    )
+                    
+                    plus_code_pattern = (
+                        rf"(?:{full_plus_code}|{short_plus_code})"
+                    )
+                    
+                    
+                    # ============================================================
+                    # COMBINED COORDINATE PATTERN
+                    # ============================================================
+                    
+                    coordinate_pattern = re.compile(
+                        rf"(?:"
+                        rf"{dd_pattern}"
+                        rf"|{ddm_pattern}"
+                        rf"|{dms_pattern}"
+                        rf"|{utm_pattern}"
+                        rf"|{mgrs_pattern}"
+                        rf"|{plus_code_pattern}"
+                        rf")",
+                        re.IGNORECASE | re.VERBOSE
+                    )
+                    
+                    
+                    # ============================================================
+                    # COUNT MATCHING VALUES IN SAMPLE
+                    # ============================================================
+                    
+                    coordinate_matches = sum(
+                        1
+                        for x in sample
+                        if coordinate_pattern.fullmatch(x.strip())
+                    )
+                    if coordinate_matches / len(sample) > 0.7:
+                        return {
+                            "type": "geolocation",
+                            "method": "geolocation_generation",
+                            "sample_formats": sample.tolist()[:10],
+                        }
+                    
+                    # SSN DETECTION
+                    ssn_matches = sum(
+                        1
+                        for x in sample
+                        if re.fullmatch(
+                            r"(?!000|666|9\d\d)\d{3}-?(?!00)\d{2}-?(?!0000)\d{4}",
+                            x.strip()
+                        )
+                    )
+                    if ssn_matches / len(sample) > 0.7:
+                        return {
+                            "type": "ssn",
+                            "method": "ssn_generation",
+                        }
+                    
                     # PHONE NUMBER DETECTION
                     phone_matches = sum(
                         1
@@ -172,6 +451,7 @@ class AutoDetectingSyntheticGenerator:
                             "method": "phone_generation",
                             "sample_formats": sample.tolist()[:10],
                         }
+        
             except Exception:
                 pass
 
@@ -262,7 +542,7 @@ class AutoDetectingSyntheticGenerator:
             }
 
         # Unknown type - skip generation
-        return {"type": "unknown", "method": "skip"}
+        return {"type": str(dtype), "method": "skip"}
 
     def _detect_datetime_pattern(self, datetime_series):
         """
@@ -614,6 +894,595 @@ class AutoDetectingSyntheticGenerator:
 
         return np.array(phones)
 
+    def generate_address(self, seed_series, rows, column_name):
+        """
+        Generate synthetic US addresses while preserving the
+        general formatting of the original dataset.
+        """
+        import random
+        import re
+        import numpy as np
+    
+        info = self.column_info[column_name]
+        sample_formats = info.get("sample_formats", [])
+    
+        # Prefer actual sample values when available
+        samples = [
+            str(x).strip()
+            for x in sample_formats
+            if x is not None and str(x).strip()
+        ]
+    
+        if not samples:
+            samples = ["123 Main St, Ashburn, VA 20147"]
+    
+        street_names = [
+            "Maple", "Oak", "Pine", "Cedar", "Willow",
+            "Birch", "Elm", "River", "Meadow", "Forest",
+            "Lake", "Hill", "Valley", "Sunset", "Highland"
+        ]
+    
+        street_types = [
+            "St", "Street", "Ave", "Avenue", "Rd", "Road",
+            "Blvd", "Boulevard", "Dr", "Drive", "Ln", "Lane",
+            "Ct", "Court", "Way", "Pl", "Place", "Pkwy",
+            "Parkway", "Cir", "Circle", "Ter", "Terrace"
+        ]
+    
+        locations = [
+            ("Ashburn", "VA", "20147"),
+            ("Leesburg", "VA", "20175"),
+            ("Richmond", "VA", "23220"),
+            ("Fairfax", "VA", "22030"),
+            ("Arlington", "VA", "22201"),
+            ("Seattle", "WA", "98101"),
+            ("Austin", "TX", "78701"),
+            ("Denver", "CO", "80201"),
+            ("Chicago", "IL", "60601"),
+            ("Portland", "OR", "97201")
+        ]
+    
+        unit_pattern = re.compile(
+            r"(?:Apt|Apartment|Suite|Ste|Unit|Floor|Fl|Room|Rm|#)",
+            re.IGNORECASE
+        )
+    
+        street_type_pattern = re.compile(
+            r"\b(St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|"
+            r"Dr|Drive|Ln|Lane|Ct|Court|Way|Pl|Place|"
+            r"Pkwy|Parkway|Cir|Circle|Ter|Terrace)\b",
+            re.IGNORECASE
+        )
+    
+        def detect_format(sample):
+            """Identify the address format used by a sample."""
+    
+            upper = sample.upper()
+    
+            if re.match(r"^P\.?\s*O\.?\s*BOX\b", sample, re.I):
+                address_type = "po_box"
+    
+            elif re.match(
+                r"^(?:RR|Rural Route|Rte|Route)\s*\d+",
+                sample,
+                re.I
+            ):
+                address_type = "rural_route"
+    
+            elif re.search(
+                r"\b(?:US|U\.S\.|State|County)\s+"
+                r"(?:Highway|Hwy|Route|Rte|Road|Rd)\b",
+                sample,
+                re.I
+            ):
+                address_type = "highway"
+    
+            elif re.search(r"\b(?:Highway|Hwy)\s+\d+", sample, re.I):
+                address_type = "highway"
+    
+            else:
+                address_type = "street"
+    
+            # Detect street number formatting
+            fractional = bool(
+                re.match(r"^\d+\s+\d+/\d+", sample)
+            )
+    
+            hyphenated = bool(
+                re.match(r"^\d+-\d+", sample)
+            )
+    
+            # Detect unit formatting
+            unit_match = unit_pattern.search(sample)
+    
+            unit_type = unit_match.group() if unit_match else None
+    
+            # Detect directional suffix
+            direction_match = re.search(
+                r"\b(N|S|E|W|NE|NW|SE|SW)\b",
+                sample,
+                re.I
+            )
+    
+            direction = (
+                direction_match.group()
+                if direction_match
+                else None
+            )
+    
+            # Detect street suffix
+            suffix_match = street_type_pattern.search(sample)
+    
+            suffix = (
+                suffix_match.group()
+                if suffix_match
+                else None
+            )
+    
+            # Detect ZIP format
+            zip_plus_four = bool(
+                re.search(r"\b\d{5}-\d{4}\b", sample)
+            )
+    
+            has_zip = bool(
+                re.search(r"\b\d{5}(?:-\d{4})?\b", sample)
+            )
+    
+            # Detect state
+            state_match = re.search(
+                r"\b[A-Z]{2}\s+\d{5}(?:-\d{4})?\b",
+                sample,
+                re.I
+            )
+    
+            has_state = bool(state_match)
+    
+            # Detect city from comma-separated addresses
+            has_city = bool(
+                re.search(r",\s*[A-Za-z][A-Za-z\s.'-]*", sample)
+            )
+    
+            # Also recognize city/state/ZIP without commas
+            if not has_city and has_state:
+                has_city = bool(
+                    re.search(
+                        r"\b[A-Za-z]+\s+[A-Z]{2}\s+"
+                        r"\d{5}(?:-\d{4})?\b",
+                        sample,
+                        re.I
+                    )
+                )
+    
+            return {
+                "type": address_type,
+                "fractional": fractional,
+                "hyphenated": hyphenated,
+                "unit": unit_type,
+                "direction": direction,
+                "suffix": suffix,
+                "has_city": has_city,
+                "has_state": has_state,
+                "has_zip": has_zip,
+                "zip_plus_four": zip_plus_four,
+                "commas": "," in sample,
+            }
+    
+        # Detect formats from the original samples
+        formats = [detect_format(s) for s in samples]
+    
+        addresses = []
+    
+        for _ in range(rows):
+    
+            # Randomly choose one observed format
+            fmt = random.choice(formats)
+    
+            number = random.randint(100, 9999)
+    
+            # Preserve fractional street numbers
+            if fmt["fractional"]:
+                number = f"{number} {random.choice(['1/2', '1/4', '3/4'])}"
+    
+            # Preserve hyphenated street numbers
+            elif fmt["hyphenated"]:
+                number = f"{number}-{random.randint(10, 99)}"
+    
+            # Generate address type
+            if fmt["type"] == "po_box":
+    
+                address = f"PO Box {random.randint(1, 99999)}"
+    
+            elif fmt["type"] == "rural_route":
+    
+                route = random.randint(1, 99)
+                box = random.randint(1, 9999)
+    
+                address = f"RR {route} Box {box}"
+    
+            elif fmt["type"] == "highway":
+    
+                highway_type = random.choice([
+                    "US Highway",
+                    "State Route",
+                    "County Road",
+                    "Highway"
+                ])
+    
+                highway_number = random.randint(1, 999)
+    
+                address = (
+                    f"{number} {highway_type} {highway_number}"
+                )
+    
+            else:
+    
+                street_name = random.choice(street_names)
+    
+                street_suffix = (
+                    fmt["suffix"]
+                    if fmt["suffix"]
+                    else random.choice(street_types)
+                )
+    
+                address = (
+                    f"{number} {street_name} {street_suffix}"
+                )
+    
+                # Optional directional suffix
+                if fmt["direction"]:
+                    address += f" {fmt['direction']}"
+    
+            # Preserve apartment/unit formatting
+            if fmt["unit"] and fmt["type"] in ("street", "highway"):
+    
+                unit_number = random.randint(1, 999)
+    
+                if fmt["unit"] == "#":
+                    unit = f"#{unit_number}"
+                else:
+                    unit = f"{fmt['unit']} {unit_number}"
+    
+                separator = ", " if fmt["commas"] else " "
+    
+                address += separator + unit
+    
+            # Generate matching city, state, and ZIP
+            city, state, zip_code = random.choice(locations)
+    
+            if fmt["zip_plus_four"]:
+                zip_code += f"-{random.randint(0, 9999):04d}"
+    
+            separator = ", " if fmt["commas"] else " "
+    
+            if fmt["has_city"]:
+                address += separator + city
+    
+            if fmt["has_state"]:
+                address += separator + state
+    
+            if fmt["has_zip"]:
+                address += " " + zip_code
+    
+            addresses.append(address)
+    
+        return np.array(addresses, dtype=str)
+
+    def generate_geolocation(self, seed_series, rows, column_name):
+        """
+        Generate synthetic geolocation values matching the
+        original column's coordinate formats.
+    
+        Supported:
+            DD, DDM, DMS, UTM, MGRS, Plus Codes
+    
+        Values follow formatting rules but are not guaranteed
+        to represent geographically valid locations.
+        """
+        import random
+        import re
+        import numpy as np
+    
+        info = self.column_info[column_name]
+        sample_formats = info.get("sample_formats", [])
+    
+        if not sample_formats:
+            sample_formats = seed_series.dropna().astype(str).tolist()
+    
+        samples = [
+            str(x).strip()
+            for x in sample_formats
+            if x is not None and str(x).strip()
+        ]
+    
+        if not samples:
+            samples = ["40.7484, -73.9857"]
+    
+        plus_alphabet = "23456789CFGHJMPQRVWX"
+        mgrs_letters = "ABCDEFGHJKLMNPQRSTUVWXYZ"
+        mgrs_bands = "CDEFGHJKLMNPQRSTUVWX"
+    
+        # --------------------------------------------------------
+        # DETECT FORMAT
+        # --------------------------------------------------------
+    
+        def detect_format(sample):
+            if "°" in sample:
+                return "DMS" if '"' in sample else "DDM"
+    
+            if re.fullmatch(
+                r"[23456789CFGHJMPQRVWX0]+\+"
+                r"[23456789CFGHJMPQRVWX]{0,7}",
+                sample,
+                re.I
+            ):
+                return "PLUS"
+    
+            if re.fullmatch(
+                r"(?:[1-9]|[1-5]\d|60)[NS]\s+"
+                r"\d+(?:\.\d+)?\s+\d+(?:\.\d+)?",
+                sample,
+                re.I
+            ):
+                return "UTM"
+    
+            if re.fullmatch(
+                r"(?:[1-9]|[1-5]\d|60)"
+                r"[C-HJ-NP-X]\s*[A-HJ-NP-Z]{2}"
+                r"(?:\s*\d{2,10}|\s+\d{1,5}\s+\d{1,5})?",
+                sample,
+                re.I
+            ):
+                return "MGRS"
+    
+            return "DD"
+    
+        # --------------------------------------------------------
+        # GENERATE DECIMAL DEGREES
+        # --------------------------------------------------------
+    
+        def generate_dd(sample):
+            lat = random.uniform(-90, 90)
+            lon = random.uniform(-180, 180)
+    
+            parts = sample.split(",")
+    
+            def precision(value):
+                match = re.search(r"\.(\d+)", value)
+                return len(match.group(1)) if match else 0
+    
+            lat_precision = precision(parts[0]) if len(parts) == 2 else 6
+            lon_precision = precision(parts[1]) if len(parts) == 2 else 6
+    
+            separator = ", " if ", " in sample else ","
+    
+            return (
+                f"{lat:.{lat_precision}f}"
+                f"{separator}"
+                f"{lon:.{lon_precision}f}"
+            )
+    
+        # --------------------------------------------------------
+        # GENERATE DDM
+        # --------------------------------------------------------
+    
+        def generate_ddm(sample):
+            precision_match = re.search(r"\d+\.(\d+)'", sample)
+            precision = (
+                len(precision_match.group(1))
+                if precision_match else 3
+            )
+    
+            def component(max_degrees, positive, negative):
+                degrees = random.randint(0, max_degrees - 1)
+                minutes = random.uniform(0, 59.999)
+    
+                direction = random.choice([positive, negative])
+    
+                return (
+                    f"{degrees}°"
+                    f"{minutes:.{precision}f}'"
+                    f"{direction}"
+                )
+    
+            separator = ", " if ", " in sample else ","
+    
+            return (
+                component(90, "N", "S")
+                + separator
+                + component(180, "E", "W")
+            )
+    
+        # --------------------------------------------------------
+        # GENERATE DMS
+        # --------------------------------------------------------
+    
+        def generate_dms(sample):
+            precision_match = re.search(r"\d+\.(\d+)\"", sample)
+            precision = (
+                len(precision_match.group(1))
+                if precision_match else 0
+            )
+    
+            def component(max_degrees, positive, negative):
+                degrees = random.randint(0, max_degrees - 1)
+                minutes = random.randint(0, 59)
+                seconds = random.uniform(0, 59.999)
+    
+                direction = random.choice([positive, negative])
+    
+                return (
+                    f"{degrees}°"
+                    f"{minutes}'"
+                    f'{seconds:.{precision}f}"'
+                    f"{direction}"
+                )
+    
+            separator = ", " if ", " in sample else ","
+    
+            return (
+                component(90, "N", "S")
+                + separator
+                + component(180, "E", "W")
+            )
+    
+        # --------------------------------------------------------
+        # GENERATE UTM
+        # --------------------------------------------------------
+    
+        def generate_utm(sample):
+            zone = random.randint(1, 60)
+            hemisphere = random.choice(["N", "S"])
+    
+            easting = random.randint(100000, 899999)
+            northing = random.randint(0, 9999999)
+    
+            match = re.search(
+                r"\d+(?:\.(\d+))?\s+\d+(?:\.(\d+))?$",
+                sample
+            )
+    
+            easting_precision = (
+                len(match.group(1))
+                if match and match.group(1) else 0
+            )
+    
+            northing_precision = (
+                len(match.group(2))
+                if match and match.group(2) else 0
+            )
+    
+            return (
+                f"{zone}{hemisphere} "
+                f"{easting:.{easting_precision}f} "
+                f"{northing:.{northing_precision}f}"
+            )
+    
+        # --------------------------------------------------------
+        # GENERATE MGRS
+        # --------------------------------------------------------
+    
+        def generate_mgrs(sample):
+            zone = random.randint(1, 60)
+            band = random.choice(mgrs_bands)
+    
+            grid = "".join(
+                random.choices(mgrs_letters, k=2)
+            )
+    
+            # Determine precision from original sample
+            numeric_parts = re.findall(r"\d+", sample)
+    
+            if len(numeric_parts) >= 3:
+                precision = min(5, len(numeric_parts[-1]))
+            elif len(numeric_parts) == 2:
+                precision = min(5, len(numeric_parts[-1]) // 2)
+            else:
+                precision = 0
+    
+            easting = "".join(
+                random.choices("0123456789", k=precision)
+            )
+    
+            northing = "".join(
+                random.choices("0123456789", k=precision)
+            )
+    
+            prefix = f"{zone}{band}{grid}"
+    
+            # Preserve spaced formatting
+            if re.search(r"\d\s+\d", sample):
+                return f"{prefix} {easting} {northing}".strip()
+    
+            if re.search(r"[A-Z]\s+[A-Z]{2}", sample, re.I):
+                return f"{zone}{band} {grid} {easting}{northing}".strip()
+    
+            return f"{prefix}{easting}{northing}"
+    
+        # --------------------------------------------------------
+        # GENERATE PLUS CODES
+        # --------------------------------------------------------
+    
+        def generate_plus(sample):
+            before, after = sample.upper().split("+")
+    
+            before_length = len(before)
+            after_length = len(after)
+    
+            prefix = "".join(
+                random.choices(plus_alphabet, k=before_length)
+            )
+    
+            suffix = "".join(
+                random.choices(plus_alphabet, k=after_length)
+            )
+    
+            return f"{prefix}+{suffix}"
+    
+        # --------------------------------------------------------
+        # GENERATE VALUES
+        # --------------------------------------------------------
+    
+        generators = {
+            "DD": generate_dd,
+            "DDM": generate_ddm,
+            "DMS": generate_dms,
+            "UTM": generate_utm,
+            "MGRS": generate_mgrs,
+            "PLUS": generate_plus
+        }
+    
+        formats = [
+            (detect_format(sample), sample)
+            for sample in samples
+        ]
+    
+        coordinates = []
+    
+        for _ in range(rows):
+            fmt, sample = random.choice(formats)
+    
+            coordinate = generators[fmt](sample)
+    
+            coordinates.append(coordinate)
+    
+        return np.array(coordinates, dtype=str)
+
+    def generate_ssn(self, seed_series, rows, column_name):
+        """
+        Generate synthetic, non-issuable SSN-like values.
+        Detects formatting from original data and preserves it.
+    
+        Uses invalid 900-999 area numbers to avoid generating
+        potentially real Social Security numbers.
+        """
+        info = self.column_info[column_name]
+        sample_formats = info.get("sample_formats", ["123-45-6789"])
+    
+        # Detect format from sample
+        sample = sample_formats[0] if sample_formats else "123-45-6789"
+    
+        # Determine format type
+        fmt = "dashes" if "-" in str(sample) else "plain"
+    
+        ssns = []
+    
+        for _ in range(rows):
+            # Reserved, non-issuable area number
+            area = random.randint(900, 999)
+    
+            # Middle two digits cannot be 00
+            group = random.randint(1, 99)
+    
+            # Last four digits cannot be 0000
+            serial = random.randint(1, 9999)
+    
+            if fmt == "dashes":
+                ssns.append(f"{area:03d}-{group:02d}-{serial:04d}")
+            else:
+                ssns.append(f"{area:03d}{group:02d}{serial:04d}")
+    
+        return np.array(ssns, dtype=str)
+            
     def generate_datetime(self, seed_series, rows, column_name):
         """
         Generate synthetic datetime data preserving temporal patterns.
@@ -854,6 +1723,18 @@ class AutoDetectingSyntheticGenerator:
                 )
             elif col_type == "phone":
                 synthetic_df[col] = self.generate_phone(
+                    seed_df[col], num_rows, col
+                )
+            elif col_type == "address":
+                synthetic_df[col] = self.generate_address(
+                    seed_df[col], num_rows, col
+                )
+            elif col_type == "geolocation":
+                synthetic_df[col] = self.generate_geolocation(
+                    seed_df[col], num_rows, col
+                )
+            elif col_type == "ssn":
+                synthetic_df[col] = self.generate_ssn(
                     seed_df[col], num_rows, col
                 )
             else:

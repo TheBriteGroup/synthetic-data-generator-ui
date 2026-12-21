@@ -346,16 +346,39 @@ with tab1:
         try:
             # Load the data based on file type
             file_ext = uploaded_file.name.split('.')[-1].lower()
+    
+            # Read file bytes once to avoid file-position issues
+            file_bytes = uploaded_file.getvalue()
+    
+            # Encodings to try in order
+            encodings = [
+                "utf-8-sig",
+                "cp1252"
+            ]
+            
+            decoded = None
+            
+            for encoding in encodings:
+                try:
+                    decoded = file_bytes.decode(encoding)
+                    break
+                except UnicodeDecodeError:
+                    continue
+    
+            if decoded is None:
+                raise ValueError(
+                    "Unable to decode uploaded file."
+                )
 
             if file_ext == 'csv':
-                df = pd.read_csv(uploaded_file)
+                df = pd.read_csv(io.StringIO(decoded))
             
             elif file_ext == 'tsv':
-                df = pd.read_table(uploaded_file)
+                df = pd.read_table(io.StringIO(decoded))
 
             elif file_ext == 'json':
                 import json
-                raw = json.load(uploaded_file)
+                raw = json.loads(decoded)
 
                 # Handle array of objects: [{...}, {...}]
                 if isinstance(raw, list):
