@@ -16,6 +16,7 @@ secrets.toml
 *.xls
 *.parquet
 !sample_data/*.csv
+Checklist.md
 
 # Generated output
 synthetic_dashboard.html
