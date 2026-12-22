@@ -306,6 +306,9 @@ with st.sidebar:
     - **DateTime**: Dates & timestamps
     - **Email**: Fake email generation
     - **Phone**: Fake phone number generation
+    - **SSN**: Fake social security number generation
+    - **Geolocation**: Fake geolocation generation
+    - **Address**: Fake address generation
     """)
     
     st.header("Current Status")
