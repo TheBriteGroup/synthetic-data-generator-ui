@@ -67,13 +67,8 @@ class AutoDetectingSyntheticGenerator:
         column_info (dict): Stores detected type information for each column
     """
 
-    def __init__(
-        self,
-        max_gmm_components=3,
-        random_state=42,
-        discrete_threshold=0.05,
-        categorical_libraries=None,
-    ):
+    def __init__(self, max_gmm_components=3, random_state=42, discrete_threshold=0.05,
+        categorical_libraries=None):
         """
         Initialize the synthetic data generator.
 
@@ -124,12 +119,9 @@ class AutoDetectingSyntheticGenerator:
         dtype = clean_series.dtype
 
         # EMAIL DETECTION — works for object, str, and string dtypes (pandas 2 and 3)
-        is_string_col = (
-            pd.api.types.is_object_dtype(clean_series)
-            or clean_series.dtype.name
-            in ["object", "str", "string", "StringDtype"]
-            or str(clean_series.dtype) in ["object", "str", "string"]
-        )
+        is_string_col = (pd.api.types.is_object_dtype(clean_series) or
+            clean_series.dtype.name in ["object", "str", "string", "StringDtype"] or
+            str(clean_series.dtype) in ["object", "str", "string"])
         if is_string_col:
             try:
                 sample = (
@@ -156,7 +148,7 @@ class AutoDetectingSyntheticGenerator:
                         return {
                             "type": "email",
                             "method": "email_generation",
-                            "domains": domains,
+                            "domains": domains
                         }
                     
                     #ADDRESS DETECTION
@@ -240,7 +232,7 @@ class AutoDetectingSyntheticGenerator:
                         return {
                             "type": "address",
                             "method": "address_generation",
-                            "sample_formats": sample.tolist()[:10],
+                            "sample_formats": sample.tolist()[:10]
                         }
                     
                     # GEOLOCATION DETECTION
@@ -419,7 +411,7 @@ class AutoDetectingSyntheticGenerator:
                         return {
                             "type": "geolocation",
                             "method": "geolocation_generation",
-                            "sample_formats": sample.tolist()[:10],
+                            "sample_formats": sample.tolist()[:10]
                         }
                     
                     # SSN DETECTION
@@ -434,7 +426,7 @@ class AutoDetectingSyntheticGenerator:
                     if ssn_matches / len(sample) > 0.7:
                         return {
                             "type": "ssn",
-                            "method": "ssn_generation",
+                            "method": "ssn_generation"
                         }
                     
                     # PHONE NUMBER DETECTION
@@ -449,7 +441,7 @@ class AutoDetectingSyntheticGenerator:
                         return {
                             "type": "phone",
                             "method": "phone_generation",
-                            "sample_formats": sample.tolist()[:10],
+                            "sample_formats": sample.tolist()[:10]
                         }
         
             except Exception:
@@ -465,7 +457,7 @@ class AutoDetectingSyntheticGenerator:
         ) or pd.api.types.is_string_dtype(clean_series):
             try:
                 # Attempt to parse as datetime
-                parsed_dates = pd.to_datetime(clean_series, errors="coerce")
+                parsed_dates = pd.to_datetime(clean_series, errors='coerce')
                 # If more than 80% successfully parsed, treat as datetime
                 if parsed_dates.notna().sum() / len(clean_series) > 0.8:
                     return self._detect_datetime_pattern(parsed_dates.dropna())
@@ -480,20 +472,18 @@ class AutoDetectingSyntheticGenerator:
                 "type": "boolean",
                 "method": "categorical_sampling",
                 "categories": categories,
-                "distribution": distribution,
+                "distribution": distribution
             }
 
         # Check for boolean-like columns (only 2 unique values)
-        if unique_count == 2 and not pd.api.types.is_numeric_dtype(
-            clean_series
-        ):
+        if unique_count == 2 and not pd.api.types.is_numeric_dtype(clean_series):
             categories = clean_series.unique()
             distribution = clean_series.value_counts(normalize=True)
             return {
                 "type": "boolean",
                 "method": "categorical_sampling",
                 "categories": categories,
-                "distribution": distribution,
+                "distribution": distribution
             }
 
         # NUMERIC DETECTION
@@ -506,7 +496,7 @@ class AutoDetectingSyntheticGenerator:
                     "type": "discrete_numeric",
                     "method": "categorical_sampling",
                     "values": values,
-                    "distribution": distribution,
+                    "distribution": distribution
                 }
             else:
                 # Continuous numeric - use GMM
@@ -516,14 +506,12 @@ class AutoDetectingSyntheticGenerator:
                     "type": "continuous_numeric",
                     "method": "gmm",
                     "skewed": is_skewed
-                    and (
-                        clean_series.min() > 0
-                    ),  # Only log-transform if positive
+                    and (clean_series.min() > 0),  # Only log-transform if positive
                     "min": clean_series.min(),
                     "max": clean_series.max(),
                     "mean": clean_series.mean(),
                     "std": clean_series.std(),
-                    "skewness": skewness,
+                    "skewness": skewness
                 }
 
         # CATEGORICAL DETECTION
@@ -538,7 +526,7 @@ class AutoDetectingSyntheticGenerator:
                 "type": "categorical",
                 "method": "categorical_sampling",
                 "categories": categories,
-                "distribution": distribution,
+                "distribution": distribution
             }
 
         # Unknown type - skip generation
@@ -559,12 +547,8 @@ class AutoDetectingSyntheticGenerator:
         date_range_days = (max_date - min_date).days
 
         # Detect common patterns
-        hour_dist = datetime_series.dt.hour.value_counts(
-            normalize=True
-        ).to_dict()
-        dow_dist = datetime_series.dt.dayofweek.value_counts(
-            normalize=True
-        ).to_dict()
+        hour_dist = datetime_series.dt.hour.value_counts(normalize=True).to_dict()
+        dow_dist = datetime_series.dt.dayofweek.value_counts(normalize=True).to_dict()
 
         # Check if dates are business days only
         is_business_days = (datetime_series.dt.dayofweek < 5).mean() > 0.95
@@ -578,7 +562,7 @@ class AutoDetectingSyntheticGenerator:
             "hour_distribution": hour_dist,
             "day_of_week_distribution": dow_dist,
             "is_business_days": is_business_days,
-            "original_format": str(datetime_series.iloc[0]),
+            "original_format": str(datetime_series.iloc[0])
         }
 
     def fit(self, df):
@@ -604,16 +588,14 @@ class AutoDetectingSyntheticGenerator:
             info = self.detect_column_type(col, df[col])
             self.column_info[col] = info
 
-            col_type = info["type"]
-            method = info.get("method", "skip")
+            col_type = info['type']
+            method = info.get('method', 'skip')
 
             # Print detection results with appropriate formatting
-            if col_type == "continuous_numeric":
-                skew_note = (
-                    " (log transform)" if info.get("skewed", False) else ""
-                )
+            if col_type == 'continuous_numeric':
+                skew_note = " (log transform)" if info.get("skewed", False) else ""
                 print(f"  {col:20s} → {col_type:20s} ({method}{skew_note})")
-            elif col_type == "datetime":
+            elif col_type == 'datetime':
                 date_range = f"{info['date_range_days']} days"
                 biz_note = (
                     " (business days)"
@@ -628,9 +610,7 @@ class AutoDetectingSyntheticGenerator:
             else:
                 print(f"  {col:20s} → {col_type:20s} (skipping)")
 
-        usable_cols = len(
-            [c for c in self.column_info.values() if c["type"] != "unknown"]
-        )
+        usable_cols = len([c for c in self.column_info.values() if c["type"] != "unknown"])
         print(f"\nAnalysis complete! Detected {usable_cols} usable columns.")
         return self
 
@@ -652,9 +632,7 @@ class AutoDetectingSyntheticGenerator:
 
         # Try different numbers of components
         for n_components in range(1, self.max_gmm_components + 1):
-            gmm = GaussianMixture(
-                n_components=n_components, random_state=self.random_state
-            )
+            gmm = GaussianMixture(n_components=n_components, random_state=self.random_state)
             gmm.fit(values.reshape(-1, 1))
             bic = gmm.bic(values.reshape(-1, 1))
 
@@ -684,7 +662,7 @@ class AutoDetectingSyntheticGenerator:
         values = seed_series.dropna().values
 
         # Handle skewed distributions with log transformation
-        if info.get("skewed", False):
+        if info.get('skewed', False):
             log_values = np.log1p(values)  # log1p handles zeros gracefully
             gmm = self.best_gmm_fit(log_values)
             samples, _ = gmm.sample(rows)
@@ -696,12 +674,10 @@ class AutoDetectingSyntheticGenerator:
             synthetic_values = samples.flatten()
 
         # Clip to reasonable range (with 10% buffer to allow slight extrapolation)
-        min_val = info["min"]
-        max_val = info["max"]
+        min_val = info['min']
+        max_val = info['max']
         buffer = 0.1 * (max_val - min_val)
-        synthetic_values = np.clip(
-            synthetic_values, min_val - buffer, max_val + buffer
-        )
+        synthetic_values = np.clip(synthetic_values, min_val - buffer, max_val + buffer)
 
         return synthetic_values
 
@@ -720,8 +696,8 @@ class AutoDetectingSyntheticGenerator:
             np.array: Synthetic discrete values
         """
         info = self.column_info[column_name]
-        values = info["values"]
-        probabilities = info["distribution"].values
+        values = info['values']
+        probabilities = info['distribution'].values
 
         # Sample from discrete values with original probabilities
         synthetic_values = np.random.choice(values, size=rows, p=probabilities)
@@ -752,13 +728,11 @@ class AutoDetectingSyntheticGenerator:
             probabilities = np.ones(len(categories)) / len(categories)
         else:
             # Use observed categories and frequencies
-            categories = info["categories"]
-            probabilities = info["distribution"].values
+            categories = info['categories']
+            probabilities = info['distribution'].values
 
         # Sample from categorical distribution
-        synthetic_values = np.random.choice(
-            categories, size=rows, p=probabilities
-        )
+        synthetic_values = np.random.choice(categories, size=rows, p=probabilities)
         return synthetic_values
 
     def generate_email(self, seed_series, rows, column_name):
@@ -767,83 +741,25 @@ class AutoDetectingSyntheticGenerator:
         Preserves domain distribution from original data.
         """
         info = self.column_info[column_name]
-        domains = info.get("domains", None)
+        domains = info.get('domains', None)
 
-        first_names = [
-            "james",
-            "john",
-            "robert",
-            "michael",
-            "william",
-            "david",
-            "richard",
-            "joseph",
-            "thomas",
-            "charles",
-            "mary",
-            "patricia",
-            "jennifer",
-            "linda",
-            "barbara",
-            "susan",
-            "jessica",
-            "sarah",
-            "karen",
-            "lisa",
-            "emma",
-            "olivia",
-            "sophia",
-            "isabella",
-            "mia",
-            "emily",
-            "abigail",
-            "madison",
-            "elizabeth",
-            "avery",
-        ]
-        last_names = [
-            "smith",
-            "johnson",
-            "williams",
-            "brown",
-            "jones",
-            "garcia",
-            "miller",
-            "davis",
-            "wilson",
-            "taylor",
-            "anderson",
-            "thomas",
-            "jackson",
-            "white",
-            "harris",
-            "martin",
-            "thompson",
-            "young",
-            "allen",
-            "king",
-            "wright",
-            "scott",
-            "green",
-            "baker",
-            "adams",
-            "nelson",
-            "hill",
-            "ramirez",
-            "campbell",
-            "mitchell",
-        ]
-        separators = [".", "_", ""]
+        first_names = ['james', 'john', 'robert', 'michael', 'william', 'david', 'richard', 'joseph',
+                       'thomas', 'charles', 'mary', 'patricia', 'jennifer', 'linda', 'barbara', 'susan',
+                       'jessica', 'sarah', 'karen','lisa', 'emma', 'olivia', 'sophia', 'isabella',
+                       'mia', 'emily', 'abigail', 'madison', 'elizabeth', 'avery',]
+        last_names = ['smith', 'johnson', 'williams', 'brown', 'jones', 'garcia', 'miller', 'davis',
+                      'wilson', 'taylor', 'anderson', 'thomas', 'jackson', 'white', 'harris', 'martin',
+                      'thompson', 'young', 'allen', 'king', 'wright', 'scott', 'green', 'baker', 'adams',
+                      'nelson', 'hill', 'ramirez', 'campbell', 'mitchell']
+        separators = ['.', '_', '']
 
         emails = []
         domain_list = (
             domains.index.tolist()
             if domains is not None
-            else ["gmail.com", "yahoo.com", "outlook.com"]
+            else ['gmail.com', 'yahoo.com', 'outlook.com']
         )
-        domain_probs = (
-            domains.values.tolist() if domains is not None else [0.5, 0.3, 0.2]
-        )
+        domain_probs = (domains.values.tolist() if domains is not None else [0.5, 0.3, 0.2])
 
         for _ in range(rows):
             fn = random.choice(first_names)
@@ -1740,9 +1656,7 @@ class AutoDetectingSyntheticGenerator:
             else:
                 print(f"  Skipping {col} (type: {col_type})")
 
-        print(
-            f"Generated {synthetic_df.shape[0]} rows × {synthetic_df.shape[1]} columns"
-        )
+        print(f"Generated {synthetic_df.shape[0]} rows × {synthetic_df.shape[1]} columns")
 
         # Validate quality of generated data
         self._validate_synthetic_quality(seed_df, synthetic_df)
@@ -1779,15 +1693,11 @@ def print_comparison_stats(real_df, synthetic_df):
                 synth_std = synthetic_df[col].std()
 
                 print(f"\n{col}:")
-                print(
-                    f"  Real      → Mean: {real_mean:>12.2f}, Std: {real_std:>12.2f}"
-                )
-                print(
-                    f"  Synthetic → Mean: {synth_mean:>12.2f}, Std: {synth_std:>12.2f}"
-                )
+                print(f"  Real      → Mean: {real_mean:>12.2f}, Std: {real_std:>12.2f}")
+                print(f"  Synthetic → Mean: {synth_mean:>12.2f}, Std: {synth_std:>12.2f}")
 
     # DATETIME COLUMNS COMPARISON
-    datetime_cols = real_df.select_dtypes(include=["datetime64"]).columns
+    datetime_cols = real_df.select_dtypes(include=['datetime64']).columns
 
     if len(datetime_cols) > 0:
         print("\nDATETIME COLUMNS:")
@@ -1795,30 +1705,20 @@ def print_comparison_stats(real_df, synthetic_df):
         for col in datetime_cols:
             if col in synthetic_df.columns:
                 print(f"\n{col}:")
-                print(
-                    f"  Real      → Min: {real_df[col].min()}, Max: {real_df[col].max()}"
-                )
-                print(
-                    f"  Synthetic → Min: {synthetic_df[col].min()}, Max: {synthetic_df[col].max()}"
-                )
+                print(f"  Real      → Min: {real_df[col].min()}, Max: {real_df[col].max()}")
+                print(f"  Synthetic → Min: {synthetic_df[col].min()}, Max: {synthetic_df[col].max()}")
 
     # CATEGORICAL COLUMNS COMPARISON
-    categorical_cols = real_df.select_dtypes(
-        include=["object", "category", "bool"]
-    ).columns
+    categorical_cols = real_df.select_dtypes(include=["object", "category", "bool"]).columns
 
     if len(categorical_cols) > 0:
         print("\nCATEGORICAL COLUMNS (Top 5 categories):")
         print("-" * 80)
-        for col in categorical_cols[
-            :5
-        ]:  # Limit to first 5 categorical columns
+        for col in categorical_cols[:5]:  # Limit to first 5 categorical columns
             if col in synthetic_df.columns:
                 print(f"\n{col}:")
                 real_dist = real_df[col].value_counts(normalize=True).head(5)
-                synth_dist = (
-                    synthetic_df[col].value_counts(normalize=True).head(5)
-                )
+                synth_dist = (synthetic_df[col].value_counts(normalize=True).head(5))
 
                 print("  Real distribution:")
                 for cat, freq in real_dist.items():
@@ -1841,9 +1741,7 @@ def create_comparison_plots(real_df, synthetic_df, max_plots=5):
         synthetic_df (pd.DataFrame): Synthetic dataset
         max_plots (int): Maximum number of plots to create
     """
-    numeric_cols = real_df.select_dtypes(include=[np.number]).columns[
-        :max_plots
-    ]
+    numeric_cols = real_df.select_dtypes(include=[np.number]).columns[:max_plots]
 
     if len(numeric_cols) == 0:
         print("No numeric columns to plot")
@@ -1897,9 +1795,7 @@ def create_comparison_plots(real_df, synthetic_df, max_plots=5):
     plt.show()
 
 
-def create_synthetic_dashboard(
-    real_df, synthetic_df, output_file="synthetic_dashboard.html"
-):
+def create_synthetic_dashboard(real_df, synthetic_df, output_file="synthetic_dashboard.html"):
     """
     Create an interactive HTML dashboard comparing real and synthetic data.
 
@@ -1922,19 +1818,13 @@ def create_synthetic_dashboard(
         from plotly.subplots import make_subplots
         from scipy import stats
     except ImportError:
-        print(
-            "Error: plotly and scipy required for dashboard. Install with: pip install plotly scipy"
-        )
+        print("Error: plotly and scipy required for dashboard. Install with: pip install plotly scipy")
         return
 
     # Identify column types
     numeric_cols = real_df.select_dtypes(include=[np.number]).columns.tolist()
-    categorical_cols = real_df.select_dtypes(
-        include=["object", "category", "bool"]
-    ).columns.tolist()
-    datetime_cols = real_df.select_dtypes(
-        include=["datetime64"]
-    ).columns.tolist()
+    categorical_cols = real_df.select_dtypes(include=["object", "category", "bool"]).columns.tolist()
+    datetime_cols = real_df.select_dtypes(include=["datetime64"]).columns.tolist()
 
     # Limit to first 10 of each type
     numeric_cols = numeric_cols[:10]
@@ -2271,9 +2161,7 @@ def generate_synthetic(
     # Create a seed sample from original data
     sample_size = min(num_rows, len(df))
     seed_sample = df.sample(sample_size, random_state=42)
-    synthetic_df = generator.generate(
-        num_rows=sample_size, seed_df=seed_sample
-    )
+    synthetic_df = generator.generate(num_rows=sample_size, seed_df=seed_sample)
 
     # Determine output path
     if output_path is None:
